@@ -1,3 +1,4 @@
+import { Agent } from 'http';
 import { createJameya, createUsers, countRows, reserve, seatStatus } from './support/fixtures';
 import { createTestApp, TestContext } from './support/test-app';
 
@@ -60,10 +61,23 @@ describe('Reservation concurrency', () => {
     const requestedSeats = new Set(choices.map((choice) => choice.seatId));
     expect(requestedSeats.size).toBe(12);
 
+    // All 1000 requests are issued in the same tick. They share 100 keep-alive
+    // connections, so 100 are in flight at any moment and the rest queue in the
+    // client. Opening 1000 new TCP connections in one instant overflows the
+    // operating system's listen backlog (128 on macOS) and the kernel resets
+    // some of them before the service ever sees the request. That is a limit of
+    // a single test process on one machine, not of the service, which in
+    // production sits behind a load balancer that keeps connections open.
+    const agent = new Agent({ keepAlive: true, maxSockets: 100 });
     const startedAt = Date.now();
-    const responses = await Promise.all(
-      choices.map(({ userId, seatId }) => reserve(ctx, userId, seatId)),
-    );
+    let responses;
+    try {
+      responses = await Promise.all(
+        choices.map(({ userId, seatId }) => reserve(ctx, userId, seatId, undefined, agent)),
+      );
+    } finally {
+      agent.destroy();
+    }
     const elapsedMs = Date.now() - startedAt;
 
     const created = responses.filter((response) => response.status === 201);

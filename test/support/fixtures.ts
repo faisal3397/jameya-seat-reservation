@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { Agent } from 'http';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { seedSeatJoiningFee, seedSeatMaxRiskTier } from '../../src/database/seed-data';
@@ -60,11 +61,19 @@ export async function createJameya(
 
 // ---- HTTP helpers ----
 
-export function reserve(ctx: TestContext, userId: string, seatId: string, key = randomUUID()) {
-  return request(ctx.server)
+export function reserve(
+  ctx: TestContext,
+  userId: string,
+  seatId: string,
+  key = randomUUID(),
+  agent?: Agent,
+) {
+  const req = request(ctx.server)
     .post(`/api/v1/seats/${seatId}/reservations`)
     .set('x-user-id', userId)
     .set('Idempotency-Key', key);
+  // An optional shared agent lets a test reuse a bounded set of connections.
+  return agent ? req.agent(agent) : req;
 }
 
 export function startPayment(ctx: TestContext, userId: string, reservationId: string) {

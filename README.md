@@ -97,6 +97,11 @@ tested. Background workers are not started on timers in tests; each test calls
 | T15 Missing webhook, polling worker | `test/payment-flow.spec.ts` |
 | T16 Cancel | `test/reservation-rules.spec.ts` |
 
+T02 issues all 1000 requests at once over 100 keep-alive connections. Opening
+1000 new connections in the same instant would overflow the operating system's
+listen backlog on a single machine (128 on macOS) before the requests reach the
+service.
+
 Other scripts: `npm run build`, `npm run lint`, `npm run format`.
 
 ## API
